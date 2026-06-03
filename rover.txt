@@ -1,0 +1,150 @@
+#define BLYNK_TEMPLATE_ID "TMPL39UYNPyxl"
+#define BLYNK_TEMPLATE_NAME "ROVER"
+#define BLYNK_AUTH_TOKEN "vuXUrxtwEkPds_PNfc2pDOOcNyqhNm7Z"
+#define BLYNK_PRINT Serial
+
+#include <ESP8266WiFi.h>
+#include <BlynkSimpleEsp8266.h>
+#include <Servo.h>
+
+char ssid[] = "D@_1";
+char pass[] = "44447777 ";   // ✅ fixed (removed space)
+
+// ----- L298N #1 Wheels -----
+#define IN1 D1
+#define IN2 D2
+#define IN3 D3
+#define IN4 D4
+
+// ----- L298N #2 BO Motors -----
+#define B1A D5   // Pump +
+#define B1B D6   // Pump -
+#define B2B D7   // Brush +
+#define B2A D8   // Brush -
+
+// ----- Servo -----
+#define SERVO_PIN D0
+Servo myservo;
+int center = 80;
+
+// ----- STATES -----
+int brushState = 0;
+
+// =============================================
+// MOTOR CONTROL FUNCTIONS
+// =============================================
+
+// LEFT Motor
+void leftMotorForward()  { digitalWrite(IN1, HIGH); digitalWrite(IN2, LOW); }
+void leftMotorBackward() { digitalWrite(IN1, LOW);  digitalWrite(IN2, HIGH); }
+void leftMotorStop()     { digitalWrite(IN1, LOW);  digitalWrite(IN2, LOW); }
+
+// RIGHT Motor
+void rightMotorForward()  { digitalWrite(IN3, HIGH); digitalWrite(IN4, LOW); }
+void rightMotorBackward() { digitalWrite(IN3, LOW);  digitalWrite(IN4, HIGH); }
+void rightMotorStop()     { digitalWrite(IN3, LOW);  digitalWrite(IN4, LOW); }
+
+// =============================================
+// MOVEMENT
+// =============================================
+
+void stopWheels() {
+  leftMotorStop();
+  rightMotorStop();
+}
+
+void forward() {
+  leftMotorForward();
+  rightMotorForward();
+}
+
+void backward() {
+  leftMotorBackward();
+  rightMotorBackward();
+}
+
+void left() {
+  leftMotorBackward();
+  rightMotorForward();
+}
+
+void right() {
+  leftMotorForward();
+  rightMotorBackward();
+}
+
+// =============================================
+// BLYNK CONTROLS
+// =============================================
+
+// Movement
+BLYNK_WRITE(V1){ param.asInt() ? forward()  : stopWheels(); }
+BLYNK_WRITE(V2){ param.asInt() ? backward() : stopWheels(); }
+BLYNK_WRITE(V3){ param.asInt() ? left()     : stopWheels(); }
+BLYNK_WRITE(V4){ param.asInt() ? right()    : stopWheels(); }
+
+// Pump
+BLYNK_WRITE(V5){
+  if(param.asInt()){
+    digitalWrite(B1A, HIGH);
+    digitalWrite(B1B, LOW);
+  } else {
+    digitalWrite(B1A, LOW);
+    digitalWrite(B1B, LOW);
+  }
+}
+
+// ✅ BRUSH (TOGGLE ON/OFF)
+BLYNK_WRITE(V6){
+  brushState = param.asInt();
+
+  if(brushState == 1){
+    digitalWrite(B2B, HIGH);  // ON
+    digitalWrite(B2A, LOW);
+  } else {
+    digitalWrite(B2B, LOW);   // OFF
+    digitalWrite(B2A, LOW);
+  }
+}
+
+// Servo
+BLYNK_WRITE(V7){
+  if(param.asInt())
+    myservo.write(center + 45);
+  else
+    myservo.write(center);
+}
+
+// =============================================
+// SETUP
+// =============================================
+
+void setup() {
+  Serial.begin(9600);
+
+  pinMode(IN1, OUTPUT); pinMode(IN2, OUTPUT);
+  pinMode(IN3, OUTPUT); pinMode(IN4, OUTPUT);
+  pinMode(B1A, OUTPUT); pinMode(B1B, OUTPUT);
+  pinMode(B2A, OUTPUT); pinMode(B2B, OUTPUT);
+
+  // Safe boot state
+  digitalWrite(B2A, LOW);
+  digitalWrite(B2B, LOW);
+  digitalWrite(B1A, LOW);
+  digitalWrite(B1B, LOW);
+
+  myservo.attach(SERVO_PIN);
+  myservo.write(center);
+
+  stopWheels();
+
+  Blynk.begin(BLYNK_AUTH_TOKEN, ssid, pass);
+}
+
+// =============================================
+// LOOP
+// =============================================
+
+void loop() {
+  Blynk.run();
+}
